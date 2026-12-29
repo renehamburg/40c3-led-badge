@@ -3,8 +3,10 @@ vendor/
 .venv/
 __pycache__/
 dist/
+.build/
 .DS_Store
 .claude/
 docs/superpowers/
 mydesigns.json
+mydesigns.defekt.json
 *.tar.gz

@@ -1,11 +1,22 @@
 """Pixel-Editor: eigene Designs zeichnen. Gespeichert in mydesigns.json neben dieser Datei."""
 import json
+import re
+import sys
 import threading
 from pathlib import Path
 
 from designs import ANIMS, CARDS, CATALOG, W, H
 
-STORE = Path(__file__).parent / "mydesigns.json"
+
+def _folder():
+    """Gepackt liegt __file__ im Paket. Dann zaehlt der Ordner, in dem die App (oder Datei) liegt."""
+    if not getattr(sys, "frozen", False):
+        return Path(__file__).parent
+    exe = Path(sys.executable)
+    return next((p.parent for p in exe.parents if p.suffix == ".app"), exe.parent)
+
+
+STORE = _folder() / "mydesigns.json"
 MINE = {}  # id -> {"name", "speed", "frames": [[11 Strings aus 44x "0"/"1"]]}
 _lock = threading.Lock()
 
@@ -29,8 +40,10 @@ def _write():
     tmp.replace(STORE)
 
 
-def save(data):
-    """data: {id?, name, speed, frames} -> id. ValueError bei ungueltigen Daten."""
+def _check(data):
+    """Prueft ein Design und gibt es bereinigt zurueck. ValueError bei ungueltigen Daten."""
+    if not isinstance(data, dict):
+        raise ValueError("Ungueltiges Design.")
     name = str(data.get("name", "")).strip()[:30]
     if not name:
         raise ValueError("Bitte einen Namen eingeben.")
@@ -44,11 +57,17 @@ def save(data):
     if not any("1" in r for f in frames for r in f):
         raise ValueError("Alle Bilder sind leer.")
     speed = min(8, max(1, int(data.get("speed", 4))))
+    return {"name": name, "speed": speed, "frames": frames}
+
+
+def save(data):
+    """data: {id?, name, speed, frames} -> id. ValueError bei ungueltigen Daten."""
+    design = _check(data)
     with _lock:
         key = data.get("id")
         if key not in MINE:  # eingebaute Designs werden nie ueberschrieben, nur kopiert
             key = next(f"my_{n}" for n in range(1, 10000) if f"my_{n}" not in MINE)
-        _register(key, {"name": name, "speed": speed, "frames": frames})
+        _register(key, design)
         _write()
     return key
 
@@ -68,13 +87,23 @@ def rows(key):
             "frames": [["".join("1" if (x, y) in f else "0" for x in range(W)) for y in range(H)] for f in frames]}
 
 
-if STORE.exists():
+def load():
+    """Liest STORE. Passt etwas nicht, bleibt die Datei als .defekt.json erhalten und es geht ohne sie weiter."""
     try:
-        for _key, _d in json.loads(STORE.read_text()).items():
-            _register(_key, _d)
-    except (ValueError, KeyError, TypeError) as e:
+        data = json.loads(STORE.read_text())
+        if not isinstance(data, dict) or not all(re.fullmatch("my_[0-9]+", key) for key in data):
+            raise ValueError("unerwarteter Aufbau")
+        checked = {key: _check(d) for key, d in data.items()}
+    except (ValueError, TypeError) as e:
         STORE.replace(STORE.with_suffix(".defekt.json"))  # nichts wegwerfen
         print(f"mydesigns.json war unlesbar, liegt jetzt als mydesigns.defekt.json ({e})")
+        return
+    for key, d in checked.items():
+        _register(key, d)
+
+
+if STORE.exists():
+    load()
 
 
 PAGE = """<!doctype html><meta charset=utf-8><title>Pixel-Editor</title>

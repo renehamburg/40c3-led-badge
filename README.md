@@ -1,6 +1,6 @@
 # 40C3 LED-Badge
 
-Nerdige Animationen und Sprueche fuer LED-Namensschilder mit 44x11 Pixeln: im Browser aussuchen,
+Nerdige Animationen und Sprueche fuer das FOSSASIA LED-Namensschilder mit 44x11 Pixeln: im Browser aussuchen,
 als Vorschau ansehen, bis zu 8 Slots belegen und per USB oder Bluetooth uebertragen.
 
 ![Demo](docs/demo.gif)
